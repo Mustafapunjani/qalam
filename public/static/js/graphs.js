@@ -138,8 +138,15 @@ const POINT = new RegExp("([A-Za-z][A-Za-z0-9']*)?\\s*=?\\s*\\(\\s*"+NUM+"\\s*,\
 function parseBlock(lines){
   const g = {curves:[], vlines:[], points:[], xr:null, yr:null, size:"medium", errors:[]};
   for(let raw of lines){
-    const line = normalise(raw).trim();
+    let line = normalise(raw).trim();
     if(!line) continue;
+    // "y = 2 red dashed": pen colour and line style come after the equation
+    const style = {}; let sm;
+    while((sm = /^(.+?)[\s,]+(blue|black|red|pencil|green|orange|purple|dashed|dotted)$/i.exec(line))){
+      const word = sm[2].toLowerCase();
+      if(word === "dashed" || word === "dotted") style.dash = word; else style.ink = word;
+      line = sm[1].trim();
+    }
     let m;
     if((m = /^size\s*[:=]?\s*(small|medium|large)$/i.exec(line))){ g.size = m[1].toLowerCase(); continue; }
     if((m = RANGE.exec(line))){
@@ -148,17 +155,17 @@ function parseBlock(lines){
       g[m[1].toLowerCase()==="x" ? "xr" : "yr"] = [Math.min(a,b), Math.max(a,b)];
       continue;
     }
-    if((m = /^x\s*=\s*(-?\d*\.?\d+)$/i.exec(line))){ g.vlines.push({x:parseFloat(m[1]), label:"x = "+m[1]}); continue; }
+    if((m = /^x\s*=\s*(-?\d*\.?\d+)$/i.exec(line))){ g.vlines.push(Object.assign({x:parseFloat(m[1]), label:"x = "+m[1]}, style)); continue; }
     if(/^([A-Za-z][A-Za-z0-9']*\s*=?\s*)?\(\s*-?[\d.]+\s*,/.test(line)){
       POINT.lastIndex = 0; let found = false;
-      while((m = POINT.exec(line))){ found = true; g.points.push({name:m[1]||"", x:parseFloat(m[2]), y:parseFloat(m[3])}); }
+      while((m = POINT.exec(line))){ found = true; g.points.push(Object.assign({name:m[1]||"", x:parseFloat(m[2]), y:parseFloat(m[3])}, style)); }
       if(found) continue;
     }
     const eq = /^(y|[a-z]\s*\(\s*x\s*\))\s*=\s*(.+)$/i.exec(line);
     const lhs = eq ? eq[1].replace(/\s+/g,"") : "y", rhs = eq ? eq[2] : line;
     try{
       const f = parseExpression(rhs);
-      g.curves.push({f, label: lhs+" = "+prettify(rhs)});
+      g.curves.push(Object.assign({f, label: lhs+" = "+prettify(rhs)}, style));
     }catch(e){
       g.errors.push("Couldn’t draw “"+raw.trim()+"”: "+e.message+".");
     }

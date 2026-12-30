@@ -1,0 +1,3 @@
+Digit-only subsets of Google Fonts, used for marker headings.
+digits-cut.woff2: Redressed, Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+digits-bold.woff2: UnifrakturCook, SIL Open Font License 1.1, https://openfontlicense.org

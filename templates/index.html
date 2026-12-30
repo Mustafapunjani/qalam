@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Text to handwriting converter, free and realistic | {{ site_name }}{% endblock %}
 {% block description %}Type or paste text and get pages that look handwritten: 13 handwriting styles, notebook, register, exam and 4-line paper, natural letter variation and a scanned look. Download as PDF. Free, no sign-up.{% endblock %}
-{% block fonts %}<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Caveat&family=Cedarville+Cursive&family=Covered+By+Your+Grace&family=Dawning+of+a+New+Day&family=Gochi+Hand&family=Homemade+Apple&family=Indie+Flower&family=Kalam&family=La+Belle+Aurore&family=Nothing+You+Could+Do&family=Patrick+Hand&family=Reenie+Beanie&family=Shadows+Into+Light&display=swap" rel="stylesheet">{% endblock %}
+{% block fonts %}<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Almendra:wght@700&family=Berkshire+Swash&family=Caveat&family=Cedarville+Cursive&family=Covered+By+Your+Grace&family=Dawning+of+a+New+Day&family=Fondamento&family=Gochi+Hand&family=Homemade+Apple&family=Indie+Flower&family=Kalam&family=La+Belle+Aurore&family=Nothing+You+Could+Do&family=Patrick+Hand&family=Pirata+One&family=Reenie+Beanie&family=Shadows+Into+Light&display=swap" rel="stylesheet">{% endblock %}
 {% block content %}
 <p class="lead">Type it here. Get a page that looks handwritten.</p>
 <main class="app">
@@ -12,7 +12,19 @@
         <label class="field"><span>Heading</span><input type="text" id="heading" maxlength="120"></label>
         <label class="field"><span>Date</span><input type="text" id="date" maxlength="40"></label>
       </div>
-      <label class="field"><span>Text</span><textarea id="text" spellcheck="true"></textarea></label>
+      <div class="field">
+        <span id="textLabel">Text</span>
+        <div class="ink-bar" id="inkBar" role="group" aria-label="Change ink colour or add a heading">
+          <button type="button" data-ink="blue"><i class="dot" style="background:#1e3a9e"></i>Blue</button>
+          <button type="button" data-ink="black"><i class="dot" style="background:#1b1c22"></i>Black</button>
+          <button type="button" data-ink="red"><i class="dot" style="background:#b3261e"></i>Red</button>
+          <button type="button" data-ink="pencil"><i class="dot" style="background:#8b8c92"></i>Pencil</button>
+          <button type="button" id="headBtn">Heading</button>
+        </div>
+        <textarea id="text" spellcheck="true" aria-labelledby="textLabel"></textarea>
+        <p class="graph-msg" id="inkMsg" role="alert"></p>
+        <p class="graph-hint">Select words and press a colour to change just those words. With nothing selected, the colour changes from the cursor onward. Heading turns the current line into a marker heading; press it again for a smaller one.</p>
+      </div>
       <details class="graph-tool" id="graphTool">
         <summary>Add a graph</summary>
         <label class="field"><span>Equations, one per line</span>
@@ -34,7 +46,7 @@
         </div>
         <p class="graph-msg" id="gMsg" role="alert"></p>
         <button type="button" class="btn primary" id="gInsert">Insert graph</button>
-        <p class="graph-hint">Use ^ for powers, and sqrt(x), sin(x), cos(x), tan(x), abs(x), ln(x), pi. The graph goes where your cursor is in the text, as a [graph] block you can edit later.</p>
+        <p class="graph-hint">Use ^ for powers, and sqrt(x), sin(x), cos(x), tan(x), abs(x), ln(x), pi. Add a colour or line style after an equation, like y = 2x red or y = 2 dashed. The graph goes where your cursor is in the text, as a [graph] block you can edit later.</p>
       </details>
     </div>
 
@@ -60,7 +72,19 @@
     </div>
 
     <div class="group">
+      <h2>Headings</h2>
+      <div class="chips" id="headFonts" role="group" aria-label="Heading lettering"></div>
+      <p class="sub">Marker colour</p>
+      <div class="chips" id="headInks" role="group" aria-label="Heading colour"></div>
+      <div class="slider">
+        <label for="headSize">Heading size</label><output id="headSizeOut" for="headSize"></output>
+        <input type="range" id="headSize" min="70" max="140" step="1">
+      </div>
+    </div>
+
+    <div class="group">
       <h2>Ink and paper</h2>
+      <p class="sub">Main ink</p>
       <div class="chips" id="inks" role="group" aria-label="Ink"></div>
       <p class="sub">Paper</p>
       <div class="chips" id="papers" role="group" aria-label="Paper"></div>
@@ -76,8 +100,12 @@
         <label for="drift">Wavy lines</label><output id="driftOut" for="drift"></output>
         <input type="range" id="drift" min="0" max="100" step="1">
       </div>
-      <label class="toggle"><input type="checkbox" id="scan"><span class="switch"></span>
-        <span>Scanned look<small>Paper grain, light shading and a slight tilt.</small></span></label>
+      <div class="slider">
+        <label for="wear">Paper wear</label><output id="wearOut" for="wear"></output>
+        <input type="range" id="wear" min="0" max="100" step="1">
+      </div>
+      <p class="sub">Page look</p>
+      <div class="chips" id="looks" role="group" aria-label="Page look"></div>
       <label class="toggle"><input type="checkbox" id="mistakes"><span class="switch"></span>
         <span>Occasional mistakes<small>Now and then a word is crossed out and rewritten.</small></span></label>
       <p class="sub">Page shadow</p>
@@ -116,6 +144,7 @@
     <dl>
       <dt>Is it free?</dt><dd>Yes. There’s no sign-up and no watermark.</dd>
       <dt>Is my text sent anywhere?</dt><dd>No. Pages are drawn in your browser, and your text stays on your device.</dd>
+      <dt>Can I use more than one ink colour?</dt><dd>Yes. Select words and press Blue, Black, Red or Pencil above the text box. Headings have their own cut marker lettering and colour.</dd>
       <dt>Can I add math graphs?</dt><dd>Yes. Open “Add a graph” under the text box, or type a block like [graph: y = x^2 - 4; x from -3 to 3] on its own line. Graphs are drawn by hand like the rest of the page.</dd>
       <dt>Can I use my own font file?</dt><dd>Yes. Use “Upload font” in the handwriting list. Any .ttf, .otf, .woff or .woff2 file works.</dd>
     </dl>
