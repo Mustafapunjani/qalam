@@ -173,10 +173,11 @@ function parseBlock(lines){
   return g;
 }
 
-/* Split text into plain lines and graph blocks.
+/* Split text into plain lines, graph blocks and circuit blocks.
    [graph] ... [/graph]   or one line:   [graph: y = x^2; x from -3 to 3] */
 function splitBlocks(text){
   const out = [], lines = String(text||"").replace(/\r/g,"").split("\n");
+  const circuits = typeof window !== "undefined" && window.QalamCircuit;    // [circuit] blocks work the same way
   for(let i=0; i<lines.length; i++){
     const t = lines[i].trim();
     let m = /^\[graph\s*:\s*(.*)\]$/i.exec(t);
@@ -186,6 +187,16 @@ function splitBlocks(text){
       while(++i < lines.length && !/^\[\/graph\]$/i.test(lines[i].trim())) body.push(lines[i]);
       out.push({graph: parseBlock(body)});
       continue;
+    }
+    if(circuits){
+      m = /^\[circuit\s*:\s*(.*)\]$/i.exec(t);
+      if(m){ out.push({circuit: circuits.parseBlock(m[1].split(";"))}); continue; }
+      if(/^\[circuit\]$/i.test(t)){
+        const body = [];
+        while(++i < lines.length && !/^\[\/circuit\]$/i.test(lines[i].trim())) body.push(lines[i]);
+        out.push({circuit: circuits.parseBlock(body)});
+        continue;
+      }
     }
     out.push({text: lines[i]});
   }

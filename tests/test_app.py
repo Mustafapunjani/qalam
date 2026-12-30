@@ -38,6 +38,11 @@ def test_unknown_page_is_404(client):
     assert client.get("/nope").status_code == 404
 
 
+def test_circuit_tool_is_on_the_page(client):
+    assert b'id="circuitTool"' in client.get("/").data
+    assert client.get("/static/js/circuits.js").status_code == 200
+
+
 def test_api_needs_files(client):
     assert client.post("/api/font", data={}).status_code == 400
 

@@ -10,6 +10,7 @@ handwriting into a real font, as one Flask app ready to deploy.
 | `app.py` | The web server: pages, the font API, robots.txt, sitemap, rate limiting |
 | `templates/` | Page HTML. `base.html` has the header and footer shared by every page |
 | `public/static/js/converter.js` | The converter: layout, realistic rendering, PDF/PNG downloads, font upload |
+| `public/static/js/graphs.js`, `circuits.js` | Read `[graph]` and `[circuit]` blocks; converter.js draws them |
 | `public/static/js/make-font.js` | The font maker page: shrinks photos, uploads, previews, sends the font to the converter |
 | `public/static/css/site.css` | All styles, with light and dark mode |
 | `qalam_fontmaker/` | Template PDF, photo reading (OpenCV), tracing (Potrace), font building (fontTools) |

@@ -302,7 +302,7 @@ function layout(env){
     ? window.QalamGraph.splitBlocks(st.text)
     : String(st.text||"").replace(/\r/g,"").split("\n").map(t=>({text:t}));
   const GRAPH_PX = {small:280, medium:420, large:580};
-  let graphNo = 0;
+  let graphNo = 0, circuitNo = 0;
   for(const blk of blocks){
     if(blk.graph){
       graphNo++;
@@ -311,6 +311,16 @@ function layout(env){
       cur.lines.push({words:[], graph:blk.graph, ink:stack[stack.length-1], y:ys[li], yLast:ys[li+rows-1], size:fs});
       li += rows;
       blk.graph.errors.forEach(e=>env.warnings.push("Graph "+graphNo+": "+e));
+      continue;
+    }
+    if(blk.circuit){
+      circuitNo++;
+      const rows = Math.min(ys.length, Math.max(4, Math.ceil(CIRCUIT_PX[blk.circuit.size] / paper.gap)));
+      blk.circuit.errors.forEach(e=>env.warnings.push("Circuit "+circuitNo+": "+e));
+      if(blk.circuit.empty) continue;
+      if(li + rows > ys.length) newPage();
+      cur.lines.push({words:[], circuit:blk.circuit, ink:stack[stack.length-1], y:ys[li], yLast:ys[li+rows-1], size:fs});
+      li += rows;
       continue;
     }
     const para = blk.text;
@@ -712,6 +722,7 @@ function drawPage(pg, idx, env, r){
   }
   for(const line of pg.lines){
     if(line.graph){ drawGraph(use(line.ink, env), line, env, r); continue; }
+    if(line.circuit){ drawCircuit(use(line.ink, env), line, env, r); continue; }
     if(!line.words.length) continue;
     const e = line.heading ? env.head : env, {vari, drift} = e;
     const slope = (r()-.5)*2*0.004*drift, amp = 2.4*drift*(line.size/40), ph = r()*6.283, fr = 150 + r()*80;
@@ -972,6 +983,189 @@ function drawGraph(c, line, env, r){
   }
 }
 
+/* ---------- Circuits ---------- */
+const CIRCUIT_PX = {small:300, medium:400, large:540};
+function omega(c, x, y, size, env, r){
+  // Most handwriting fonts have no ohm sign, so it's drawn as one pen stroke
+  const pts = [[0,0],[.1,0],[.2,-.01]];
+  for(let a=118; a<=422; a+=16) pts.push([.34+.27*Math.cos(a*Math.PI/180), -.36+.31*Math.sin(a*Math.PI/180)]);
+  pts.push([.48,-.01],[.58,0],[.68,0]);
+  penPath(c, pts.map(p=>[x+p[0]*size, y+p[1]*size]), env, r, Math.max(1.6, size*0.06));
+}
+function eachRun(text, size, env, fn){
+  let x = 0;
+  for(const run of window.QalamCircuit.labelRuns(text)){
+    const s = run.p ? size*0.64 : size, dy = run.p<0 ? size*0.2 : run.p>0 ? -size*0.36 : 0;
+    for(const t of run.t.split(/(Ω)/)){
+      if(!t) continue;
+      if(fn) fn(t, x, dy, s);
+      x += t==="Ω" ? s*0.8 : env.measureW(t, s) + (run.p ? 2 : 0);
+    }
+  }
+  return x;
+}
+function drawLabel(c, text, x, y, size, env, r){
+  eachRun(text, size, env, (t,dx,dy,s)=> t==="Ω" ? omega(c, x+dx+s*0.07, y+dy, s, env, r) : drawWord(c, t, x+dx, ()=>y+dy, s, env, r));
+}
+// half length along the wire and half height of each symbol, before scaling
+const PART_SIZE = {battery:[19,27], cell:[7,27], resistor:[44,14], rheostat:[44,28], capacitor:[7,24], inductor:[44,16], bulb:[23,23], ac:[23,23],
+  ammeter:[23,23], voltmeter:[23,23], galvanometer:[23,23], motor:[23,23], switch:[28,24], closed:[28,8], diode:[17,18], led:[17,40], fuse:[32,12]};
+function drawPart(c, part, cx, cy, vert, k, env, r, lw, outward){
+  // u runs along the wire (left to right or top to bottom), v across it
+  const at = (u,v)=> vert ? [cx+v*k, cy+u*k] : [cx+u*k, cy+v*k];
+  const line = (u1,v1,u2,v2,w)=> penLine(c, ...at(u1,v1), ...at(u2,v2), env, r, lw*(w||1));
+  const path = pts=> penPath(c, pts.map(p=>at(p[0],p[1])), env, r, lw);
+  const ring = R=>{ const a0 = r()*6.28, pts = []; for(let i=0;i<=34;i++){ const a = a0+i*0.192; pts.push([R*Math.cos(a), R*Math.sin(a)]); } path(pts); };
+  const letter = t=>{ const s = 34*k, w = env.measureW(t, s); drawWord(c, t, cx-w/2, ()=>cy+s*0.3, s, env, r); };
+  const dot = (u,v)=>{ const [x,y] = at(u,v); c.save(); c.globalAlpha = env.ink.a; c.beginPath(); c.arc(x, y, 3.6*k, 0, 6.2832); c.fill(); c.restore(); };
+  const f = part.signs === "-+" ? -1 : 1, up = outward;           // up = the side the label is on
+  const zigzag = ()=>{ const p = [[-44,0]]; for(let i=0;i<6;i++) p.push([-44+7.33+i*14.67, (i%2 ? 13 : -13)+(r()-.5)*3]); p.push([44,0]);
+    for(let i=1;i<p.length;i++) line(p[i-1][0], p[i-1][1], p[i][0], p[i][1]); };
+  switch(part.kind){
+    case "battery": for(const [u,h] of [[-19,27],[-6.5,13],[6.5,27],[19,13]]) line(u*f, -h, u*f, h, 1.1); break;
+    case "cell": line(-7*f,-27,-7*f,27,1.1); line(7*f,-13,7*f,13,1.5); break;
+    case "capacitor": line(-7,-24,-7,24,1.1); line(7,-24,7,24,1.1); break;
+    case "resistor": zigzag(); break;
+    case "rheostat": zigzag(); line(-26,26,26,-26); line(26,-26,13,-23); line(26,-26,22,-13); break;
+    case "inductor": { const p = []; for(let i=0;i<4;i++) for(let a=0;a<=10;a++) p.push([-33+i*22-11*Math.cos(a*.3142), up*16*Math.sin(a*.3142)]); path(p); break; }
+    case "bulb": ring(23); line(-16,-16,16,16); line(-16,16,16,-16); break;
+    case "ac": { ring(23); const p = []; for(let i=0;i<=16;i++) p.push([-13+i*1.63, -8*Math.sin(i*.3927)]);
+      penPath(c, p.map(q=>[cx+q[0]*k, cy+q[1]*k]), env, r, lw); break; }
+    case "ammeter": ring(23); letter("A"); break;
+    case "voltmeter": ring(23); letter("V"); break;
+    case "galvanometer": ring(23); letter("G"); break;
+    case "motor": ring(23); letter("M"); break;
+    case "switch": dot(-26,0); dot(26,0); line(-26,0,20,up*22); break;
+    case "closed": dot(-26,0); dot(26,0); line(-26,0,26,0); break;
+    case "fuse": line(-32,-11,32,-11); line(32,-11,32,11); line(32,11,-32,11); line(-32,11,-32,-11); line(-32,0,32,0); break;
+    case "diode": case "led":
+      line(-17*f,-17,-17*f,17); line(-17*f,-17,17*f,0); line(17*f,0,-17*f,17); line(17*f,-17,17*f,17); line(-17,0,17,0);
+      if(part.kind === "led") for(const o of [-6,8]){ line(o,up*15,o+11,up*30); line(o+11,up*30,o+4,up*28); line(o+11,up*30,o+11,up*22); }
+      break;
+  }
+}
+function drawCircuit(c, line, env, r){
+  const {paper, fs} = env, g = line.circuit, S = g.sides;
+  if(g.empty) return;
+  const k = {small:.82, medium:1, large:1.2}[g.size], lw = Math.max(1.8, fs*0.05);
+  let ls = Math.min(fs*0.8, 40)*Math.sqrt(k);
+  const textL = paper.left, textR = paper.right - 24;
+  const pen = (ink, fn)=>{ fn(ink ? env.use(ink, env) : c); env.use(line.ink, env); };
+  const width = p=> p.label ? eachRun(p.label, ls, env) : 0;
+  const reach = list=> list.length ? Math.max(...list.map(p=> 34*k + (p.label ? 10 + width(p) : 0))) : 6;
+  const slotNeed = list=> Math.max(0, ...list.map(p=> Math.max(width(p)+22, (PART_SIZE[p.kind][0]*2 + (p.signs || p.branch ? 84 : 40))*k)));
+
+  // Loop size: leave room outside for labels, and widen it when the top or bottom is crowded
+  const topPad = S.top.length ? 44*k + ls : 12, botPad = S.bottom.length ? 44*k + ls*1.1 : 10;
+  const y1 = line.y + 2 + topPad, y2 = line.yLast - 4 - botPad, bh = y2 - y1;
+  const per = list=> S.middle.length ? 2*Math.ceil(list.length/2) : list.length;
+  let padL = reach(S.left), padR = reach(S.right), avail = textR - textL - padL - padR;
+  const want = Math.max(bh*(S.middle.length ? 2.1 : 1.75), S.middle.length && g.currents.length ? 2*(reach(S.middle) + 130*k) : 0, slotNeed(S.top)*per(S.top), slotNeed(S.bottom)*per(S.bottom));
+  if(avail < 260 || want > avail*1.02){                           // very long labels: write them smaller
+    const q = Math.max(0.62, Math.min(1, avail/want)); ls *= q; padL = reach(S.left); padR = reach(S.right); avail = textR - textL - padL - padR;
+  }
+  const bw = Math.max(200, Math.min(avail, want));
+  const x1 = textL + padL + (avail - bw)/2, x2 = x1 + bw, xm = (x1+x2)/2;
+
+  // Where each part sits on its side
+  const placed = {};
+  const spots = (list, a, b)=> list.map((p,i)=> a + (b-a)*(i+.5)/list.length);
+  for(const side of window.QalamCircuit.SIDES){
+    const list = S[side], flat = side==="top" || side==="bottom";
+    let pos;
+    if(!flat) pos = spots(list, y1, y2);
+    else if(S.middle.length){ const n = Math.ceil(list.length/2); pos = spots(list.slice(0,n), x1, xm).concat(spots(list.slice(n), xm, x2)); }
+    else pos = spots(list, x1, x2);
+    const room = flat ? (S.middle.length ? bw/2/Math.max(1,Math.ceil(list.length/2)) : bw/Math.max(1,list.length)) : bh/Math.max(1,list.length);
+    placed[side] = list.map((p,i)=>{
+      const kk = Math.min(k, room*0.44/(PART_SIZE[p.kind][0] + (p.signs ? 16 : 0)));
+      return {p, at:pos[i], k:kk, half:PART_SIZE[p.kind][0]*kk, high:PART_SIZE[p.kind][1]*kk};
+    });
+  }
+
+  // Free space inside the loop, for the current arrow
+  const inside = {left:14, right:14, top:14, bottom:14, midL:14, midR:14};
+  const sign = (plus, x, y, q)=>{
+    if(g.signInk === "off") return;
+    const s = 6.5*q;
+    pen(g.signInk, c=>{ penLine(c, x-s, y, x+s, y, env, r, lw); if(plus) penLine(c, x, y-s, x, y+s, env, r, lw); });
+  };
+  const outDir = {left:-1, right:1, top:-1, bottom:1, middle:-1};
+
+  const drawSide = (side, a, b, fixed)=>{
+    const vert = side==="left" || side==="right" || side==="middle", out = outDir[side];
+    const wire = (from,to)=>{ if(to - from > 1) vert ? penLine(c, fixed, from, fixed, to, env, r, lw) : penLine(c, from, fixed, to, fixed, env, r, lw); };
+    let last = a - (side==="middle" ? 0 : r()*3);
+    for(const q of placed[side]){ wire(last, q.at - q.half); last = q.at + q.half; }
+    wire(last, b + (side==="middle" ? 0 : r()*3));
+    for(const q of placed[side]){
+      const cx = vert ? fixed : q.at, cy = vert ? q.at : fixed, p = q.p;
+      pen(p.ink, c=> drawPart(c, p, cx, cy, vert, q.k, env, r, lw, out));
+      const lab = (t, x, y)=> pen(p.ink, c=> drawLabel(c, t, x, y, ls, env, r));
+      const w = width(p);
+      if(p.label){
+        if(vert) lab(p.label, out<0 ? cx - q.high - 10 - w : cx + q.high + 10, cy + ls*0.3);
+        else { const gap = Math.max(q.high + 9, p.signs && p.signs!=="none" ? 35*q.k : 0); lab(p.label, cx - w/2, out<0 ? cy - gap : cy + gap + ls*0.7); }
+      }
+      if(p.signs && p.signs !== "none"){
+        const d = q.half + 13*q.k, plusFirst = p.signs === "+-", v = 15*q.k;
+        const sx = vert ? cx + (p.branch || side==="right" ? out*v : v) : 0;
+        if(vert){ sign(plusFirst, sx, cy-d, q.k); sign(!plusFirst, sx, cy+d, q.k); }
+        else { sign(plusFirst, cx-d, cy+out*v, q.k); sign(!plusFirst, cx+d, cy+out*v, q.k); }
+      }
+      let depth = vert ? q.high : q.high*0.6;
+      if(p.branch){                                                // a part connected in parallel, inside the loop
+        const b = p.branch, [bl,bhi] = PART_SIZE[b.kind], bk = q.k*0.92, off = (vert ? 74 : 66)*q.k*-out;
+        const tap = Math.max(q.half, bl*bk) + 26*q.k, half = bl*bk;
+        const P = (u,v)=> vert ? [cx+v, cy+u] : [cx+u, cy+v];
+        const L = (u1,v1,u2,v2)=> penLine(c, ...P(u1,v1), ...P(u2,v2), env, r, lw);
+        for(const e of [-1,1]){
+          L(e*tap, 0, e*tap, off); L(e*tap, off, e*half, off);
+          const [dx,dy] = P(e*tap, 0); c.save(); c.globalAlpha = env.ink.a; c.beginPath(); c.arc(dx, dy, 4*q.k, 0, 6.2832); c.fill(); c.restore();
+        }
+        const [bx,by] = P(0, off), bw2 = b.label ? eachRun(b.label, ls*0.92, env) : 0;
+        pen(b.ink, c=>{
+          drawPart(c, b, bx, by, vert, bk, env, r, lw, -out);
+          if(b.label) drawLabel(c, b.label, vert ? (out<0 ? bx + bhi*bk + 8 : bx - bhi*bk - 8 - bw2) : bx - bw2/2, vert ? by + ls*0.3 : by - out*(bhi*bk + 7) + (out<0 ? ls*0.65 : 0), ls*0.92, env, r);
+        });
+        if(b.signs && b.signs !== "none"){
+          const d = half + 12*bk, first = b.signs === "+-", o = off - out*14*bk;
+          sign(first, ...P(-d, o), bk); sign(!first, ...P(d, o), bk);
+        }
+        depth = Math.abs(off) + bhi*bk + (b.label ? (vert ? bw2 + 8 : ls) : 0);
+      }
+      const key = side==="middle" ? "midR" : side;
+      inside[key] = Math.max(inside[key], depth + 14);
+      if(side==="middle") inside.midL = Math.max(inside.midL, q.high + (p.label ? w + 12 : 0) + 14);
+    }
+  };
+  drawSide("top", x1, x2, y1); drawSide("right", y1, y2, x2);
+  drawSide("bottom", x1, x2, y2); drawSide("left", y1, y2, x1);
+  if(S.middle.length){
+    drawSide("middle", y1, y2, xm);
+    for(const y of [y1,y2]){ c.save(); c.globalAlpha = env.ink.a; c.beginPath(); c.arc(xm, y, 4.2*k, 0, 6.2832); c.fill(); c.restore(); }
+  }
+
+  // Loop current: a nearly closed circle with an arrowhead and its name in the middle
+  g.currents.forEach((cur, i)=>{
+    if(i && !S.middle.length) return;
+    let a = x1 + inside.left, b = x2 - inside.right;
+    if(S.middle.length){ if(i) a = xm + inside.midR; else b = xm - inside.midL; }
+    const t = y1 + inside.top, d = y2 - inside.bottom, cx = (a+b)/2, cy = (t+d)/2;
+    const lw2 = eachRun(cur.label, ls, env), R = Math.min(Math.max(44*k, lw2/2 + 14), (b-a)/2, (d-t)/2);
+    if(R < 16) { env.warnings.push("There’s no room inside the circuit for the current arrow. Try size large."); return; }
+    const m = cur.ccw ? -1 : 1, pts = [];
+    for(let deg=138; deg<=438; deg+=8) pts.push([cx + m*R*Math.cos(deg*Math.PI/180), cy + R*Math.sin(deg*Math.PI/180)]);
+    pen(cur.ink, c=>{
+      penPath(c, pts, env, r, lw);
+      const [ex,ey] = pts[pts.length-1], h = Math.max(9, 13*k);
+      penLine(c, ex, ey, ex + m*h*0.75, ey - h*0.95, env, r, lw); penLine(c, ex, ey, ex + m*h*1.05, ey + h*0.5, env, r, lw);
+      const s = Math.min(ls, R*1.1);
+      drawLabel(c, cur.label, cx - eachRun(cur.label, s, env)/2, cy + s*0.3, s, env, r);
+    });
+  });
+}
+
 let lastWarnings = [];
 function buildPages(st, scale){
   const env = makeEnv(st, scale);
@@ -1186,14 +1380,14 @@ function replaceText(from, to, str, selFrom, selTo){
 }
 function inGraph(v, pos){
   const before = v.slice(0, pos).toLowerCase();
-  return before.lastIndexOf("[graph]") > before.lastIndexOf("[/graph]");
+  return ["graph","circuit"].some(b=>before.lastIndexOf("["+b+"]") > before.lastIndexOf("[/"+b+"]"));
 }
 function toolMsg(t){ $("inkMsg").textContent = t || ""; }
 function applyInk(key){
   const ta = $("text"), v = ta.value, open = "["+key+"]", close = "[/"+key+"]";
   let a = ta.selectionStart, b = ta.selectionEnd;
   if(lastCaret === null) a = b = v.length;                    // they haven't clicked into the text yet
-  if(inGraph(v, a) || inGraph(v, b)){ toolMsg("Put the cursor outside the [graph] block to change colour."); return; }
+  if(inGraph(v, a) || inGraph(v, b)){ toolMsg("Put the cursor outside the graph or circuit block to change colour."); return; }
   toolMsg("");
   if(a === b){ replaceText(a, b, open, a+open.length, a+open.length); return; }
   // Take out colours already inside the selection. Tags whose partner is outside it move to the edges.
@@ -1204,13 +1398,13 @@ function applyInk(key){
     else { const at = opened.lastIndexOf(k); if(at >= 0) opened.splice(at, 1); else closers.push(tag); }
     return "";
   });
-  const pre = closers.join("") + open + (/^\s*\[graph/i.test(inner) ? "\n" : "");
-  const post = (/\[(\/graph|graph\s*:.*)\][^\S\n]*$/i.test(inner) ? "\n" : "") + close + opened.map(k=>"["+k+"]").join("");
+  const pre = closers.join("") + open + (/^\s*\[(graph|circuit)/i.test(inner) ? "\n" : "");
+  const post = (/\[(\/(?:graph|circuit)|(?:graph|circuit)\s*:.*)\][^\S\n]*$/i.test(inner) ? "\n" : "") + close + opened.map(k=>"["+k+"]").join("");
   replaceText(a, b, pre + inner + post, a+pre.length, a+pre.length+inner.length);
 }
 function toggleHeading(){
   const ta = $("text"), v = ta.value, pos = lastCaret === null ? v.length : ta.selectionStart;
-  if(inGraph(v, pos)){ toolMsg("Put the cursor outside the [graph] block to add a heading."); return; }
+  if(inGraph(v, pos)){ toolMsg("Put the cursor outside the graph or circuit block to add a heading."); return; }
   toolMsg("");
   const from = v.lastIndexOf("\n", pos-1)+1, nl = v.indexOf("\n", pos), to = nl < 0 ? v.length : nl;
   const line = v.slice(from, to), m = /^\s*(##?)\s+/.exec(line);
@@ -1251,7 +1445,10 @@ $("gInsert").addEventListener("click", ()=>{
   const check = window.QalamGraph.parseBlock(lines);
   if(check.errors.length){ msg.textContent = check.errors[0]; return; }
   msg.textContent = "";
-  const block = "[graph]\n" + lines.join("\n") + "\n[/graph]";
+  insertBlock("[graph]\n" + lines.join("\n") + "\n[/graph]");
+  $("gEq").value = ""; $("gPts").value = "";
+});
+function insertBlock(block){
   const ta = $("text"), v = ta.value;
   const at = lastCaret === null ? v.length : Math.min(lastCaret, v.length);   // end of text unless they clicked into it
   let start = v.slice(0, at), end = v.slice(at);
@@ -1265,7 +1462,37 @@ $("gInsert").addEventListener("click", ()=>{
   state.text = ta.value; changed(true);
   const pos = (start + before + block).length;
   ta.focus(); ta.setSelectionRange(pos, pos); lastCaret = pos;
-  $("gEq").value = ""; $("gPts").value = "";
+}
+
+/* ---------- Add a circuit form ---------- */
+let circuitSize = "medium";
+document.querySelectorAll("#cSize .chip").forEach(b=>b.addEventListener("click", ()=>{
+  circuitSize = b.dataset.size;
+  document.querySelectorAll("#cSize .chip").forEach(x=>x.setAttribute("aria-pressed", String(x===b)));
+}));
+$("cAdd").addEventListener("click", ()=>{
+  // "Add part" writes the part into the list below, joining parts that share a side
+  const side = $("cSide").value, name = $("cName").value.replace(/,/g," ").trim(), val = $("cVal").value.replace(/,/g," ").trim();
+  const part = ($("cPart").value + " " + name + (val ? (name ? " = " : " ") + val : "")).trim();
+  const lines = $("cList").value.split("\n").filter(t=>t.trim()), at = lines.findIndex(t=>new RegExp("^\\s*"+side+"\\s*:","i").test(t));
+  if(at >= 0) lines[at] = lines[at].trim().replace(/,$/,"") + ", " + part; else lines.push(side + ": " + part);
+  $("cList").value = lines.join("\n"); $("cName").value = ""; $("cVal").value = ""; $("cMsg").textContent = "";
+});
+$("cExample").addEventListener("click", ()=>{
+  $("cList").value = "left: battery V1 = 3 V\ntop: resistor R1 = 1 kΩ +-, battery V2 = 0.8 V\nright: battery V3 = 2 V";
+  $("cCur").value = "I"; $("cDir").value = "clockwise"; $("cMsg").textContent = "";
+});
+$("cInsert").addEventListener("click", ()=>{
+  const msg = $("cMsg"), cur = $("cCur").value.trim();
+  const lines = $("cList").value.split("\n").map(t=>t.trim()).filter(t=>t && !/^\[\/?circuit\]$/i.test(t));
+  if(!lines.length){ msg.textContent = "Add at least one part first."; return; }
+  if(cur && !lines.some(t=>/^current\b/i.test(t))) lines.push("current: "+cur+" "+$("cDir").value);
+  if(circuitSize !== "medium" && !lines.some(t=>/^size\b/i.test(t))) lines.push("size "+circuitSize);
+  const check = window.QalamCircuit.parseBlock(lines);
+  if(check.errors.length){ msg.textContent = check.errors[0]; return; }
+  msg.textContent = "";
+  insertBlock("[circuit]\n" + lines.join("\n") + "\n[/circuit]");
+  $("cList").value = ""; $("cCur").value = "";
 });
 
 $("shuffle").addEventListener("click", ()=>{ state.seed = Math.floor(Math.random()*2147483647); changed(true); });

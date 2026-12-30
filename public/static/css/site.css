@@ -172,3 +172,8 @@ div.field > span{display:block;font-size:13px;color:var(--muted);margin-bottom:4
 /* Digits for marker headings: the marker fonts' own "1" reads like an "I" */
 @font-face{font-family:"Qalam Digits Cut";src:url("../fonts/digits-cut.woff2") format("woff2");unicode-range:U+0030-0039}
 @font-face{font-family:"Qalam Digits Bold";src:url("../fonts/digits-bold.woff2") format("woff2");font-weight:400 700;unicode-range:U+0030-0039}
+
+/* ---------- Circuit tool ---------- */
+.graph-tool + .graph-tool{margin-top:10px}
+.graph-tool select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:inherit;font:inherit}
+.tool-row{display:flex;align-items:center;gap:12px;margin:0 0 10px}
