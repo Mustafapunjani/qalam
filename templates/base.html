@@ -24,6 +24,7 @@
   <nav aria-label="Main">
     <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Converter</a>
     <a href="{{ url_for('make_font') }}" {% if request.endpoint == 'make_font' %}aria-current="page"{% endif %}>Make your font</a>
+    <a href="{{ url_for('edit_photo') }}" {% if request.endpoint == 'edit_photo' %}aria-current="page"{% endif %}>Edit a photo</a>
     <a href="{{ url_for('about') }}" {% if request.endpoint == 'about' %}aria-current="page"{% endif %}>About</a>
   </nav>
 </header>

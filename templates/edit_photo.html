@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Edit handwriting in a photo, free | {{ site_name }}{% endblock %}
+{% block description %}Upload a photo of your handwritten page, erase words and write new ones in matching handwriting. Ruled lines are kept. Free, and the photo never leaves your device.{% endblock %}
+{% block fonts %}<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Caveat&family=Cedarville+Cursive&family=Covered+By+Your+Grace&family=Dawning+of+a+New+Day&family=Gochi+Hand&family=Homemade+Apple&family=Indie+Flower&family=Kalam&family=La+Belle+Aurore&family=Nothing+You+Could+Do&family=Patrick+Hand&family=Reenie+Beanie&family=Shadows+Into+Light&display=swap" rel="stylesheet">{% endblock %}
+{% block content %}
+<p class="lead">Upload a photo of your page, erase words and write new ones in their place.</p>
+<main class="app">
+  <section class="controls" aria-label="Editing tools">
+    <div class="group">
+      <h2>Your photo</h2>
+      <input type="file" id="file" accept="image/*" hidden>
+      <button type="button" class="btn" id="choose">Choose a photo</button>
+      <p class="graph-hint">Take it straight from above in good light. The photo stays on your device.</p>
+    </div>
+    <div class="group" id="tools" hidden>
+      <h2>Tool</h2>
+      <div class="chips" id="modes" role="group" aria-label="Tool">
+        <button type="button" class="chip" data-mode="box" aria-pressed="true">Select words</button>
+        <button type="button" class="chip" data-mode="brush" aria-pressed="false">Eraser brush</button>
+      </div>
+      <p class="graph-hint" id="modeHint"></p>
+      <div class="slider" id="brushRow" hidden>
+        <label for="brush">Brush size</label><output id="brushOut" for="brush"></output>
+        <input type="range" id="brush" min="6" max="80" step="1" value="22">
+      </div>
+    </div>
+    <div class="group" id="panel" hidden>
+      <h2>New words</h2>
+      <label class="field"><span>Write here (leave empty to only erase)</span><input type="text" id="words" maxlength="200" autocomplete="off"></label>
+      <p class="sub">Handwriting</p>
+      <div class="fonts" id="fonts" role="group" aria-label="Handwriting style"></div>
+      <p class="maker-link">For the closest match, <a href="{{ url_for('make_font') }}">make a font from your handwriting</a> first.</p>
+      <p class="sub">Ink</p>
+      <div class="chips" id="inks" role="group" aria-label="Ink"></div>
+      <div class="slider"><label for="size">Size</label><output id="sizeOut" for="size"></output><input type="range" id="size" min="50" max="200" step="1"></div>
+      <div class="slider"><label for="gap">Letter spacing</label><output id="gapOut" for="gap"></output><input type="range" id="gap" min="-15" max="40" step="1"></div>
+      <div class="slider"><label for="weight">Pen thickness</label><output id="weightOut" for="weight"></output><input type="range" id="weight" min="-5" max="10" step="1"></div>
+      <div class="slider"><label for="slant">Slant</label><output id="slantOut" for="slant"></output><input type="range" id="slant" min="-25" max="25" step="1"></div>
+      <div class="slider"><label for="tilt">Line tilt</label><output id="tiltOut" for="tilt"></output><input type="range" id="tilt" min="-8" max="8" step="0.5"></div>
+      <div class="slider"><label for="soft">Blur</label><output id="softOut" for="soft"></output><input type="range" id="soft" min="0" max="10" step="1"></div>
+      <label class="toggle"><input type="checkbox" id="wipe"><span class="switch"></span><span>Erase the old words<small>Turn off to write without erasing.</small></span></label>
+      <div class="actions"><button type="button" class="btn primary" id="done">Done</button><button type="button" class="btn" id="vary">New variation</button><button type="button" class="linkbtn" id="remove">Remove this edit</button></div>
+    </div>
+  </section>
+
+  <section class="desk" aria-label="Photo">
+    <div class="bar" id="bar" hidden>
+      <button class="btn" id="undo" type="button" disabled>Undo</button>
+      <button class="btn" id="compare" type="button">Hold to see original</button>
+      <span class="zoom"><button class="btn" id="zoomOut" type="button" aria-label="Zoom out">−</button><button class="btn" id="zoomIn" type="button" aria-label="Zoom in">+</button></span>
+      <span class="count"></span>
+      <button class="btn" id="savePdf" type="button">Download PDF</button>
+      <button class="btn primary" id="saveImg" type="button">Download photo</button>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <button type="button" class="drop photo-drop" id="drop"><strong>Choose a photo of your page</strong><span class="muted">or drop it here</span></button>
+    <div class="photo-scroll" id="scroll" hidden><div class="photo-stage" id="stage"><canvas id="photo" aria-label="Your photo with edits"></canvas><canvas id="over" aria-hidden="true"></canvas></div></div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/jspdf.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/fonts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/photo-erase.js') }}"></script>
+<script src="{{ url_for('static', filename='js/photo-edit.js') }}"></script>
+{% endblock %}

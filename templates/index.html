@@ -173,6 +173,7 @@
       <dt>Can I use more than one ink colour?</dt><dd>Yes. Select words and press Blue, Black, Red or Pencil above the text box. Headings have their own cut marker lettering and colour.</dd>
       <dt>Can I add math graphs?</dt><dd>Yes. Open “Add a graph” under the text box, or type a block like [graph: y = x^2 - 4; x from -3 to 3] on its own line. Graphs are drawn by hand like the rest of the page.</dd>
       <dt>Can I add circuit diagrams?</dt><dd>Yes. Open “Add a circuit” under the text box and pick the parts for each side. Batteries, resistors, capacitors, bulbs, switches, meters and more are drawn by hand like the rest of the page.</dd>
+      <dt>Can I fix a mistake in a page I already wrote?</dt><dd>Yes. Upload a photo of it to <a href="{{ url_for('edit_photo') }}">Edit a photo</a>, box the words and type new ones. The photo stays on your device.</dd>
       <dt>Can I use my own font file?</dt><dd>Yes. Use “Upload font” in the handwriting list. Any .ttf, .otf, .woff or .woff2 file works.</dd>
     </dl>
   </div>
@@ -180,6 +181,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/jspdf.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/fonts.js') }}"></script>
 <script src="{{ url_for('static', filename='js/circuits.js') }}"></script>
 <script src="{{ url_for('static', filename='js/graphs.js') }}"></script>
 <script src="{{ url_for('static', filename='js/converter.js') }}"></script>

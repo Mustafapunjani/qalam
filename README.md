@@ -12,6 +12,8 @@ handwriting into a real font, as one Flask app ready to deploy.
 | `public/static/js/converter.js` | The converter: layout, realistic rendering, PDF/PNG downloads, font upload |
 | `public/static/js/graphs.js`, `circuits.js` | Read `[graph]` and `[circuit]` blocks; converter.js draws them |
 | `public/static/js/make-font.js` | The font maker page: shrinks photos, uploads, previews, sends the font to the converter |
+| `public/static/js/fonts.js` | Handwriting styles shared by the converter and the photo editor |
+| `public/static/js/photo-erase.js`, `photo-edit.js` | Edit a photo page: finds and removes ink, then writes new words in its place |
 | `public/static/css/site.css` | All styles, with light and dark mode |
 | `qalam_fontmaker/` | Template PDF, photo reading (OpenCV), tracing (Potrace), font building (fontTools) |
 | `fontmaker.py` | Command-line version of the font maker |

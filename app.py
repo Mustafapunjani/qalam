@@ -25,7 +25,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)   # correct 
 
 SITE_NAME = os.environ.get("SITE_NAME", "Qalam")
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "hello@example.com")
-POLICY_UPDATED = "25 October 2026"           # change when you edit the privacy policy or terms
+POLICY_UPDATED = "30 December 2026"           # change when you edit the privacy policy or terms
 FONTS_PER_HOUR = int(os.environ.get("FONTS_PER_HOUR", "10"))
 
 app.config["MAX_CONTENT_LENGTH"] = 40 * 1024 * 1024
@@ -57,6 +57,11 @@ def index():
 @app.get("/make-font")
 def make_font():
     return render_template("make_font.html")
+
+
+@app.get("/edit-photo")
+def edit_photo():
+    return render_template("edit_photo.html")
 
 
 @app.get("/about")
@@ -132,7 +137,7 @@ def robots():
 
 @app.get("/sitemap.xml")
 def sitemap():
-    pages = ["index", "make_font", "about", "privacy", "terms", "contact"]
+    pages = ["index", "make_font", "edit_photo", "about", "privacy", "terms", "contact"]
     urls = "".join(f"<url><loc>{url_for(p, _external=True)}</loc></url>" for p in pages)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
     return Response(xml, mimetype="application/xml")

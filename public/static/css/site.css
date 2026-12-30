@@ -177,3 +177,14 @@ div.field > span{display:block;font-size:13px;color:var(--muted);margin-bottom:4
 .graph-tool + .graph-tool{margin-top:10px}
 .graph-tool select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:inherit;font:inherit}
 .tool-row{display:flex;align-items:center;gap:12px;margin:0 0 10px}
+
+/* ---------- Photo editor ---------- */
+.group[hidden],.bar[hidden]{display:none}
+.photo-drop{width:100%;min-height:52vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:16px}
+.photo-drop[hidden]{display:none}
+.photo-scroll{overflow:auto;max-height:calc(100vh - 110px);border-radius:4px}
+.photo-stage{position:relative;margin:0 auto}
+.photo-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#over{cursor:crosshair;touch-action:pinch-zoom}
+.zoom{display:inline-flex;gap:4px}
+.zoom .btn{padding:8px 13px}

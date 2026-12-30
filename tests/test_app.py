@@ -17,7 +17,7 @@ def client():
     return app.test_client()
 
 
-@pytest.mark.parametrize("path", ["/", "/make-font", "/about", "/privacy", "/terms", "/contact"])
+@pytest.mark.parametrize("path", ["/", "/make-font", "/edit-photo", "/about", "/privacy", "/terms", "/contact"])
 def test_pages_load(client, path):
     r = client.get(path)
     assert r.status_code == 200
