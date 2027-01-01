@@ -106,3 +106,24 @@ so Google finds your pages.
 - Shadows or dirty paper showing up as ink: lower it to about 0.6.
 - Template measurements live in `qalam_fontmaker/layout.py`. If you change them, everyone needs
   a freshly printed template.
+
+## Circuits with several loops
+
+Name the junctions with `node`, then say which ones each branch joins:
+
+```
+[circuit]
+left: source 3 V
+top: resistor 1 Ω, node A, resistor 1 Ω
+middle (A to bottom): resistor 1 Ω, node B, resistor 1 Ω
+branch (B to C): source 2 V, resistor 2 Ω
+right: wire, node C, resistor 1 Ω
+polarity: 3 V + at top, 2 V + on right
+current: I1 clockwise in left loop, I2 clockwise in upper right loop, I left to right through 2 Ω
+[/circuit]
+```
+
+- `middle 1 (A to bottom):`, `middle 2 (B to bottom):` … are branches from the top wire to the bottom wire.
+- `branch (B to C):` runs across, between nodes on left, middle or right.
+- `source` is a round source, and `ground` on the bottom wire draws the earth symbol.
+- A `voltmeter … across …` line only works in circuits with one loop or one plain middle branch.

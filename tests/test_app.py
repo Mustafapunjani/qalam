@@ -71,3 +71,14 @@ def test_full_font_from_fake_photo(client):
     body = r.get_json()
     assert body["missing_pages"] == [2]
     assert "a" in body["variants"] and len(body["variants"]["a"]) == 3
+
+
+def test_circuit_blocks_are_read_correctly():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js isn't installed")
+    done = subprocess.run([node, str(Path(__file__).with_name("test_circuits.js"))], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

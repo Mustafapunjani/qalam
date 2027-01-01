@@ -947,7 +947,7 @@ function drawLabel(c, text, x, y, size, env, r){
 }
 // half length along the wire and half height of each symbol, before scaling
 const PART_SIZE = {battery:[19,27], cell:[7,27], resistor:[44,14], rheostat:[44,28], capacitor:[7,24], inductor:[44,16], bulb:[23,23], ac:[23,23],
-  ammeter:[23,23], voltmeter:[23,23], galvanometer:[23,23], motor:[23,23], switch:[28,24], closed:[28,8], diode:[17,18], led:[17,40], fuse:[32,12]};
+  ammeter:[23,23], voltmeter:[23,23], galvanometer:[23,23], motor:[23,23], source:[23,23], switch:[28,24], closed:[28,8], diode:[17,18], led:[17,40], fuse:[32,12]};
 function drawPart(c, part, cx, cy, vert, k, env, r, lw, outward){
   // u runs along the wire (left to right or top to bottom), v across it
   const at = (u,v)=> vert ? [cx+v*k, cy+u*k] : [cx+u*k, cy+v*k];
@@ -973,6 +973,9 @@ function drawPart(c, part, cx, cy, vert, k, env, r, lw, outward){
     case "voltmeter": ring(23); letter("V"); break;
     case "galvanometer": ring(23); letter("G"); break;
     case "motor": ring(23); letter("M"); break;
+    case "source": { ring(23); const s = 5.5*k;                    // + and - stay upright on the page, whichever way the wire runs
+      const [px,py] = at(part.flip ? 10 : -10, 0), [mx,my] = at(part.flip ? -10 : 10, 0);
+      penLine(c, px-s, py, px+s, py, env, r, lw); penLine(c, px, py-s, px, py+s, env, r, lw); penLine(c, mx-s, my, mx+s, my, env, r, lw); break; }
     case "switch": dot(-26,0); dot(26,0); line(-26,0,20,up*22); break;
     case "closed": dot(-26,0); dot(26,0); line(-26,0,26,0); break;
     case "fuse": line(-32,-11,32,-11); line(32,-11,32,11); line(32,11,-32,11); line(-32,11,-32,-11); line(-32,0,32,0); break;
@@ -985,6 +988,7 @@ function drawPart(c, part, cx, cy, vert, k, env, r, lw, outward){
 function drawCircuit(c, line, env, r){
   const {paper, fs} = env, g = line.circuit, S = g.sides;
   if(g.empty) return;
+  if(g.mesh){ drawMesh(c, line, env, r); return; }
   const k = {small:.82, medium:1, large:1.2}[g.size], lw = Math.max(1.8, fs*0.05);
   let ls = Math.min(fs*0.8, 40)*Math.sqrt(k);
   const textL = paper.left, textR = paper.right - 24;
@@ -1102,6 +1106,126 @@ function drawCircuit(c, line, env, r){
       drawLabel(c, cur.label, cx - eachRun(cur.label, s, env)/2, cy + s*0.3, s, env, r);
     });
   });
+}
+
+/* Circuits with several loops: upright wires side by side, joined by the top, the bottom and branches across.
+   Every symbol and label reserves its own box, and each loop arrow goes in the biggest space left in its loop. */
+function drawMesh(c, line, env, r){
+  const {paper, fs} = env, g = line.circuit, M = g.mesh, bayN = M.top.length;
+  const k = {small:.72, medium:.88, large:1}[g.size], lw = Math.max(1.8, fs*0.05);
+  let ls = Math.min(fs*0.8, 40)*Math.sqrt(k);
+  const textL = paper.left, textR = paper.right - 24;
+  const pen = (ink, fn)=>{ fn(ink ? env.use(ink, env) : c); env.use(line.ink, env); };
+  const width = p=> p.label ? eachRun(p.label, ls, env) : 0;
+  const partsOf = v=> [].concat(...v.segs);
+  const reach = list=> Math.max(8, ...list.map(p=> PART_SIZE[p.kind][1]*k + 12 + width(p)));
+  const slot = list=> list.length*Math.max(0, ...list.map(p=> Math.max(width(p) + 24, (PART_SIZE[p.kind][0]*2 + (p.signs ? 76 : 36))*k)));
+  const named = g.currents.length ? Math.max(40*k, ...g.currents.filter(x=>!x.part).map(x=> eachRun(x.label, ls, env)/2 + 12)) : 20;
+
+  // Widths: each bay gets a share of the page that matches what it has to hold; labels shrink if it's still tight
+  let padL, padR, needs, avail;
+  const measure = ()=>{
+    padL = reach(partsOf(M.lines[0])); padR = reach(partsOf(M.lines[bayN])); avail = textR - textL - padL - padR;
+    needs = M.top.map((t,b)=> Math.max(slot(t), slot(M.bottom[b]), ...M.across.filter(h=>h.bay===b).map(h=>slot(h.items) + 30*k),
+      (b ? reach(partsOf(M.lines[b])) : 14) + 2*named + 46*k));
+  };
+  const total = ()=> needs.reduce((a,b)=>a+b, 0);
+  measure();
+  for(let i=0; i<12 && total() > avail && ls > fs*0.42; i++){ ls *= 0.95; measure(); }
+  const has = rows=> rows.some(l=>l.length);
+  const topPad = has(M.top) ? 46*k + ls : 12, botPad = Math.max(has(M.bottom) ? 46*k + ls*1.1 : 10, M.ground ? 50*k : 0);
+  const y1 = line.y + 2 + topPad, y2 = line.yLast - 4 - botPad, bh = y2 - y1;
+  const bw = Math.min(avail, Math.max(total(), bh*(M.rows ? 1.5 : 2)));
+  const X = [textL + padL + (avail - bw)/2];
+  needs.forEach((n,b)=> X.push(X[b] + bw*n/total()));
+  const rowY = i=> y1 + bh*(i+1)/(M.rows+1);
+
+  const boxes = [], spotOf = new Map();
+  const box = (a,b,x,y)=> boxes.push([Math.min(a,x), Math.min(b,y), Math.max(a,x), Math.max(b,y)]);
+  const sign = (plus, x, y, q)=>{
+    if(g.signInk === "off") return;
+    const s = 6.5*q; box(x-s, y-s, x+s, y+s);
+    pen(g.signInk, c=>{ penLine(c, x-s, y, x+s, y, env, r, lw); if(plus) penLine(c, x, y-s, x, y+s, env, r, lw); });
+  };
+  const dot = (x,y)=>{ c.save(); c.globalAlpha = env.ink.a; c.beginPath(); c.arc(x, y, 4.6*k, 0, 6.2832); c.fill(); c.restore(); };
+
+  // A straight run of wire with its parts spread along it. out: the side (-1 left/up, 1 right/down) for labels
+  const run = (list, vert, a, b, fixed, out)=>{
+    const room = (b-a)/Math.max(1, list.length);
+    const wire = (from,to)=>{ if(to - from > 1) vert ? penLine(c, fixed, from, fixed, to, env, r, lw) : penLine(c, from, fixed, to, fixed, env, r, lw); };
+    let last = a;
+    const put = list.map((p,i)=>{
+      const q = Math.min(k, room*0.46/(PART_SIZE[p.kind][0] + (p.signs ? 20 : 4))), at = a + room*(i+.5), half = PART_SIZE[p.kind][0]*q;
+      wire(last, at - half); last = at + half;
+      return {p, q, at, half, high:PART_SIZE[p.kind][1]*q};
+    });
+    wire(last, b);
+    for(const {p, q, at, half, high} of put){
+      const cx = vert ? fixed : at, cy = vert ? at : fixed, w = width(p), shown = p.signs && p.signs !== "none";
+      spotOf.set(p, {cx, cy, vert, out, half, high, q});
+      vert ? box(cx-high, cy-half, cx+high, cy+half) : box(cx-half, cy-high, cx+half, cy+high);
+      pen(p.ink, c=> drawPart(c, p, cx, cy, vert, q, env, r, lw, out));
+      if(p.label){
+        const gap = Math.max(high + 9, shown ? 33*q : 0);
+        const lx = vert ? (out<0 ? cx - high - 10 - w : cx + high + 10) : cx - w/2, ly = vert ? cy + ls*0.3 : out<0 ? cy - gap : cy + gap + ls*0.7;
+        pen(p.ink, c=> drawLabel(c, p.label, lx, ly, ls, env, r));
+        box(lx, ly - ls*0.75, lx + w, ly + ls*0.25);
+      }
+      if(shown){
+        const d = half + 12*q, v = 15*q, first = p.signs === "+-";
+        if(vert){ sign(first, cx + out*v, cy-d, q); sign(!first, cx + out*v, cy+d, q); }
+        else { sign(first, cx-d, cy + out*v, q); sign(!first, cx+d, cy + out*v, q); }
+      }
+    }
+  };
+  for(let b=0;b<bayN;b++){ run(M.top[b], false, X[b], X[b+1], y1, -1); run(M.bottom[b], false, X[b], X[b+1], y2, 1); }
+  M.lines.forEach((v,i)=>{
+    const stops = [y1, ...v.nodes.map(n=>rowY(M.rowOf[n])), y2];
+    v.segs.forEach((seg,j)=> run(seg, true, stops[j], stops[j+1], X[i], i ? 1 : -1));
+    v.nodes.forEach((n,j)=> dot(X[i], stops[j+1]));
+    if(i && i < bayN){ dot(X[i], y1); dot(X[i], y2); }
+  });
+  M.across.forEach(h=> run(h.items, false, X[h.bay], X[h.bay+1], rowY(h.row), -1));
+  if(M.ground){                                                    // on the first stretch of bottom wire with no parts
+    const b = [Math.floor((bayN-1)/2), ...M.bottom.keys()].find(i=>!M.bottom[i].length), gx = b === undefined ? X[0] : (X[b]+X[b+1])/2;
+    dot(gx, y2); penLine(c, gx, y2, gx, y2+20*k, env, r, lw);
+    [18,11,4].forEach((h,i)=> penLine(c, gx-h*k, y2+(20+8*i)*k, gx+h*k, y2+(20+8*i)*k, env, r, lw));
+  }
+
+  // Currents through a part: a straight arrow beside it, on the side away from the label
+  for(const cur of g.currents) if(cur.part){
+    const s = spotOf.get(cur.part), v = -s.out*(s.high + 16*k), L = 32*k, m = cur.back ? -1 : 1, h = 10*k, w = eachRun(cur.label, ls, env);
+    const P = (u,o)=> s.vert ? [s.cx+v+o, s.cy+u*m] : [s.cx+u*m, s.cy+v+o];
+    pen(cur.ink, c=>{
+      penLine(c, ...P(-L,0), ...P(L,0), env, r, lw); penLine(c, ...P(L,0), ...P(L-h,-h*.6), env, r, lw); penLine(c, ...P(L,0), ...P(L-h,h*.6), env, r, lw);
+      const [tx,ty] = P(L,0), lx = s.vert ? (v<0 ? tx - w - 10 : tx + 10) : m>0 ? tx + 9 : tx - 9 - w, ly = (s.vert ? s.cy : ty) + ls*0.3;
+      drawLabel(c, cur.label, lx, ly, ls, env, r);
+      box(lx, ly-ls*.75, lx+w, ly+ls*.25);
+    });
+    box(...P(-L,-h), ...P(L,h));
+  }
+  // Loop currents
+  for(const cur of g.currents) if(cur.loop){
+    const l = cur.loop, a = X[l.bay], b = X[l.bay+1], t = l.above===null ? y1 : rowY(l.above), d = l.below===null ? y2 : rowY(l.below);
+    const lw2 = eachRun(cur.label, ls, env), goal = Math.max(40*k, lw2/2 + 12); let best = null;
+    for(let i=1;i<40;i++) for(let j=1;j<30;j++){
+      const x = a + (b-a)*i/40, y = t + (d-t)*j/30; let R = Math.min(x-a, b-x, y-t, d-y);
+      for(const q of boxes) R = Math.min(R, Math.hypot(Math.max(q[0]-x, 0, x-q[2]), Math.max(q[1]-y, 0, y-q[3])));
+      R = Math.min(R - 11*k, goal);
+      const off = Math.hypot(x-(a+b)/2, y-(t+d)/2);
+      if(!best || R > best.R + .5 || (R > best.R - .5 && off < best.off)) best = {x, y, R, off};
+    }
+    if(best.R < 15){ env.warnings.push("There’s no room for the "+cur.label+" arrow. Try size large."); continue; }
+    const {x:cx, y:cy, R} = best, m = cur.ccw ? -1 : 1, pts = [];
+    for(let deg=138; deg<=438; deg+=8) pts.push([cx + m*R*Math.cos(deg*Math.PI/180), cy + R*Math.sin(deg*Math.PI/180)]);
+    pen(cur.ink, c=>{
+      penPath(c, pts, env, r, lw);
+      const [ex,ey] = pts[pts.length-1], h = Math.max(8, 12*k);
+      penLine(c, ex, ey, ex + m*h*0.75, ey - h*0.95, env, r, lw); penLine(c, ex, ey, ex + m*h*1.05, ey + h*0.5, env, r, lw);
+      const s = Math.min(ls, R*1.1);
+      drawLabel(c, cur.label, cx - eachRun(cur.label, s, env)/2, cy + s*0.3, s, env, r);
+    });
+  }
 }
 
 let lastWarnings = [];
@@ -1419,6 +1543,10 @@ $("cAdd").addEventListener("click", ()=>{
 $("cExample").addEventListener("click", ()=>{
   $("cList").value = "left: battery V1 = 3 V\ntop: resistor R1 = 1 kΩ +-, battery V2 = 0.8 V\nright: battery V3 = 2 V";
   $("cCur").value = "I"; $("cDir").value = "clockwise"; $("cMsg").textContent = "";
+});
+$("cExample2").addEventListener("click", ()=>{
+  $("cList").value = "left: resistor R2 = 1 kΩ\ntop: resistor R1 = 200 Ω, node A, battery V1 = 8 V, node B, resistor R5 = 440 Ω\nmiddle 1 (A to bottom): resistor R3 = 330 Ω\nmiddle 2 (B to bottom): resistor R4 = 1.2 kΩ\nright: resistor R6 = 600 Ω\npolarity: V1 + on right\ncurrent: I1 clockwise in left loop, I2 clockwise in centre loop, I3 clockwise in right loop";
+  $("cCur").value = ""; $("cMsg").textContent = "";
 });
 $("cInsert").addEventListener("click", ()=>{
   const msg = $("cMsg"), cur = $("cCur").value.trim();

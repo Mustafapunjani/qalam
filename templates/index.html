@@ -52,13 +52,13 @@
         <summary>Add a circuit</summary>
         <div class="row2">
           <label class="field"><span>Side</span><select id="cSide"><option value="left">Left</option><option value="top">Top</option><option value="right">Right</option><option value="bottom">Bottom</option><option value="middle">Middle branch</option></select></label>
-          <label class="field"><span>Part</span><select id="cPart"><option value="battery">Battery</option><option value="cell">Cell</option><option value="resistor">Resistor</option><option value="variable resistor">Variable resistor</option><option value="capacitor">Capacitor</option><option value="inductor">Inductor</option><option value="bulb">Bulb</option><option value="switch">Switch</option><option value="closed switch">Closed switch</option><option value="ammeter">Ammeter</option><option value="voltmeter">Voltmeter</option><option value="galvanometer">Galvanometer</option><option value="diode">Diode</option><option value="led">LED</option><option value="ac source">AC source</option><option value="motor">Motor</option><option value="fuse">Fuse</option></select></label>
+          <label class="field"><span>Part</span><select id="cPart"><option value="battery">Battery</option><option value="cell">Cell</option><option value="source">Round source</option><option value="resistor">Resistor</option><option value="variable resistor">Variable resistor</option><option value="capacitor">Capacitor</option><option value="inductor">Inductor</option><option value="bulb">Bulb</option><option value="switch">Switch</option><option value="closed switch">Closed switch</option><option value="ammeter">Ammeter</option><option value="voltmeter">Voltmeter</option><option value="galvanometer">Galvanometer</option><option value="diode">Diode</option><option value="led">LED</option><option value="ac source">AC source</option><option value="motor">Motor</option><option value="fuse">Fuse</option></select></label>
         </div>
         <div class="row2">
           <label class="field"><span>Name</span><input type="text" id="cName" spellcheck="false" placeholder="V1"></label>
           <label class="field"><span>Value (optional)</span><input type="text" id="cVal" spellcheck="false" placeholder="3 V"></label>
         </div>
-        <p class="tool-row"><button type="button" class="btn" id="cAdd">Add part</button><button type="button" class="linkbtn" id="cExample">Fill in an example</button></p>
+        <p class="tool-row"><button type="button" class="btn" id="cAdd">Add part</button><button type="button" class="linkbtn" id="cExample">Fill in an example</button><button type="button" class="linkbtn" id="cExample2">Several loops example</button></p>
         <label class="field"><span>Your circuit</span>
           <textarea id="cList" rows="4" spellcheck="false" placeholder="left: battery V1 = 3 V&#10;top: resistor R1 = 1 kΩ"></textarea></label>
         <div class="row2">
@@ -72,7 +72,7 @@
         </div>
         <p class="graph-msg" id="cMsg" role="alert"></p>
         <button type="button" class="btn primary" id="cInsert">Insert circuit</button>
-        <p class="graph-hint">Type ohm for Ω. Add +- after a part to show its signs, or -+ to turn it round. For a parallel meter, add a line like: voltmeter V across R1. The circuit goes where your cursor is in the text, as a [circuit] block you can edit later.</p>
+        <p class="graph-hint">Type ohm for Ω. Add +- after a part to show its signs, or -+ to turn it round. For a parallel meter, add a line like: voltmeter V across R1. For several loops, write node A where wires meet, then add lines like middle 1 (A to bottom): resistor R3, or branch (B to C): resistor R4 for a wire across. Set a battery’s + with polarity: V1 + on right. The circuit goes where your cursor is in the text, as a [circuit] block you can edit later.</p>
       </details>
     </div>
 
